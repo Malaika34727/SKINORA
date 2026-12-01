@@ -41,6 +41,7 @@ import Customers from './Admin/Customers';
 import Messages from './Admin/Messages';
 import Notifications from './Admin/Notifications';
 import Settings from './Admin/Settings';
+import ProductReviews from './Admin/ProductReviews';
 
 import './App.css';
 
@@ -335,6 +336,20 @@ function App() {
               element={
                 <AdminRoute>
                   <ManageSubAdmins />
+                </AdminRoute>
+              }
+            />
+
+            {/* ==================================
+                PRODUCT REVIEWS
+                SUPER ADMIN ONLY
+            ================================== */}
+
+            <Route
+              path="/admin/product-reviews"
+              element={
+                <AdminRoute>
+                  <ProductReviews />
                 </AdminRoute>
               }
             />

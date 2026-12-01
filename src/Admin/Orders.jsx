@@ -9,6 +9,7 @@ import {
 
 import { superAdminDb, secondaryDb } from '../firebase';
 import { updateOrderStatus } from '../services/orders';
+import { sendOrderStatusUpdate } from '../services/email';
 import { useAuth } from '../context/AuthContextValue';
 
 import AdminNavbar from '../Components/AdminNavbar';
@@ -45,6 +46,7 @@ const Orders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [emailNotice, setEmailNotice] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -120,15 +122,40 @@ const Orders = () => {
     });
   }, [orders, search, statusFilter]);
 
-  // UPDATE ORDER STATUS
-  const changeStatus = async (orderId, status) => {
+  // UPDATE ORDER STATUS AND SEND EMAIL
+  const changeStatus = async (orderId, status, order) => {
+    if (!order || order.status === status) return;
+
     setError('');
+    setEmailNotice('');
 
     try {
+      // STEP 1: UPDATE FIREBASE STATUS
       await updateOrderStatus(orderId, status, '', orderDb);
+
+      // STEP 2: SEND CUSTOMER EMAIL
+      try {
+        await sendOrderStatusUpdate(order, status);
+
+        setEmailNotice(
+          `Order ${order.orderNumber || order.id} updated successfully. Customer notification email sent.`
+        );
+      } catch (emailError) {
+        console.error(
+          'Customer status email error:',
+          emailError
+        );
+
+        setEmailNotice(
+          `Order status updated successfully, but email could not be sent: ${emailError.message}`
+        );
+      }
     } catch (updateError) {
       console.error('Order status update error:', updateError);
-      setError(`Could not update order status: ${updateError.message}`);
+
+      setError(
+        `Could not update order status: ${updateError.message}`
+      );
     }
   };
 
@@ -163,7 +190,9 @@ const Orders = () => {
               <p className="eyebrow">
                 {isOrderManager ? 'ORDER MANAGEMENT' : 'SALES MANAGEMENT'}
               </p>
+
               <h2>Orders overview</h2>
+
               <p className="order-page-subtitle">
                 Track, manage and monitor your customer orders.
               </p>
@@ -177,11 +206,13 @@ const Orders = () => {
 
           {/* SUMMARY CARDS */}
           <div className="order-summary-grid">
+
             <div className="order-summary-card">
               <div className="summary-card-top">
                 <span className="summary-icon total-icon">▤</span>
                 <span className="summary-label">ALL ORDERS</span>
               </div>
+
               <strong>{loading ? '—' : summary.total}</strong>
               <p>Total orders received</p>
             </div>
@@ -191,6 +222,7 @@ const Orders = () => {
                 <span className="summary-icon pending-icon">◷</span>
                 <span className="summary-label">PENDING</span>
               </div>
+
               <strong>{loading ? '—' : summary.pending}</strong>
               <p>Waiting for confirmation</p>
             </div>
@@ -200,6 +232,7 @@ const Orders = () => {
                 <span className="summary-icon processing-icon">↻</span>
                 <span className="summary-label">PROCESSING</span>
               </div>
+
               <strong>{loading ? '—' : summary.processing}</strong>
               <p>Orders being prepared</p>
             </div>
@@ -209,13 +242,16 @@ const Orders = () => {
                 <span className="summary-icon delivered-icon">✓</span>
                 <span className="summary-label">DELIVERED</span>
               </div>
+
               <strong>{loading ? '—' : summary.delivered}</strong>
               <p>Successfully delivered</p>
             </div>
+
           </div>
 
           {/* ORDERS SECTION */}
           <section className="orders-content-section">
+
             <div className="orders-section-heading">
               <div>
                 <h3>All orders</h3>
@@ -229,8 +265,10 @@ const Orders = () => {
 
             {/* SEARCH AND FILTER */}
             <div className="table-toolbar orders-toolbar">
+
               <div className="orders-search-box">
                 <span className="search-icon">⌕</span>
+
                 <input
                   type="search"
                   value={search}
@@ -247,12 +285,14 @@ const Orders = () => {
                 aria-label="Filter by status"
               >
                 <option value="All">All statuses</option>
+
                 {statuses.map((status) => (
                   <option key={status} value={status}>
                     {status}
                   </option>
                 ))}
               </select>
+
             </div>
 
             {/* ERROR */}
@@ -262,9 +302,18 @@ const Orders = () => {
               </div>
             )}
 
+            {/* EMAIL NOTIFICATION RESULT */}
+            {emailNotice && (
+              <div className="orders-error" role="status">
+                {emailNotice}
+              </div>
+            )}
+
             {/* ORDERS TABLE */}
             <div className="admin-table-wrap orders-table-container">
+
               <table className="admin-products-table orders-table">
+
                 <thead>
                   <tr>
                     <th>ORDER / TRACKING ID</th>
@@ -280,6 +329,7 @@ const Orders = () => {
                 </thead>
 
                 <tbody>
+
                   {loading && (
                     <tr>
                       <td colSpan="9" className="orders-empty-state">
@@ -293,7 +343,9 @@ const Orders = () => {
                     <tr>
                       <td colSpan="9" className="orders-empty-state">
                         <span className="empty-order-icon">▤</span>
+
                         <strong>No orders found</strong>
+
                         <p>
                           {orders.length
                             ? 'Try changing your search or filter.'
@@ -305,6 +357,7 @@ const Orders = () => {
 
                   {visibleOrders.map((order) => (
                     <tr key={order.id}>
+
                       <td>
                         <span className="order-id-text">
                           {order.trackingId || order.orderNumber || order.id}
@@ -316,6 +369,7 @@ const Orders = () => {
                       </td>
 
                       <td>{order.customerEmail || '—'}</td>
+
                       <td>{order.customerPhone || '—'}</td>
 
                       <td>
@@ -337,7 +391,7 @@ const Orders = () => {
                           className={`order-status-select ${getStatusClass(order.status)}`}
                           value={order.status}
                           onChange={(event) =>
-                            changeStatus(order.id, event.target.value)
+                            changeStatus(order.id, event.target.value, order)
                           }
                           aria-label={`Update status for ${
                             order.orderNumber || order.id
@@ -366,9 +420,13 @@ const Orders = () => {
 
                       <td>
                         <details className="order-details">
-                          <summary>View <span>›</span></summary>
+
+                          <summary>
+                            View <span>›</span>
+                          </summary>
 
                           <div className="order-details-content">
+
                             <p>
                               <strong>Tracking ID:</strong>{' '}
                               {order.trackingId || order.orderNumber || order.id}
@@ -379,6 +437,7 @@ const Orders = () => {
                             </p>
 
                             <h4>Order items</h4>
+
                             <ul>
                               {order.items?.map((item, index) => (
                                 <li key={item.productId || index}>
@@ -392,25 +451,33 @@ const Orders = () => {
                             {order.statusHistory?.length > 0 && (
                               <>
                                 <h4>Status history</h4>
+
                                 <ul>
                                   {order.statusHistory.map((entry, index) => (
                                     <li key={`${entry.status}-${index}`}>
                                       {entry.status} —{' '}
-                                      {formatDate(entry.timestamp || entry.updatedAt)}
+                                      {formatDate(
+                                        entry.timestamp || entry.updatedAt
+                                      )}
                                     </li>
                                   ))}
                                 </ul>
                               </>
                             )}
+
                           </div>
                         </details>
                       </td>
+
                     </tr>
                   ))}
+
                 </tbody>
               </table>
+
             </div>
           </section>
+
         </div>
       </main>
     </div>

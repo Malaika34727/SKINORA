@@ -32,6 +32,12 @@ const navItems = [
     panel: 'productManager',
   },
   {
+    label: 'Product Reviews',
+    to: '/admin/product-reviews',
+    icon: '★',
+    superAdminOnly: true,
+  },
+  {
     label: 'Categories',
     to: '/admin/categories',
     icon: '▦',
@@ -100,11 +106,7 @@ const AdminSidebar = () => {
 
   return (
     <aside className="admin-sidebar">
-
-      {/* BRAND HEADER */}
-
       <div className="admin-sidebar-header">
-
         <div className="admin-brand-mark">
           <span>S</span>
         </div>
@@ -113,16 +115,10 @@ const AdminSidebar = () => {
           <h3>SKINORA</h3>
           <p>Luxury Skincare</p>
         </div>
-
       </div>
 
-      {/* PANEL PROFILE */}
-
       <div className="admin-sidebar-profile">
-
-        <div className="admin-profile-icon">
-          ✦
-        </div>
+        <div className="admin-profile-icon">✦</div>
 
         <div className="admin-profile-details">
           <span>CONTROL PANEL</span>
@@ -132,13 +128,8 @@ const AdminSidebar = () => {
         <span className="admin-profile-status" />
       </div>
 
-      {/* NAVIGATION */}
-
       <nav className="admin-nav" aria-label="Admin navigation">
-
-        <p className="admin-nav-heading">
-          MAIN MENU
-        </p>
+        <p className="admin-nav-heading">MAIN MENU</p>
 
         {visibleNavItems.map((item) => (
           <NavLink
@@ -148,7 +139,6 @@ const AdminSidebar = () => {
               `admin-nav-link ${isActive ? 'active' : ''}`
             }
           >
-
             <span className="admin-nav-icon">
               {item.icon}
             </span>
@@ -157,19 +147,12 @@ const AdminSidebar = () => {
               {item.label}
             </span>
 
-            <span className="admin-nav-arrow">
-              ›
-            </span>
-
+            <span className="admin-nav-arrow">›</span>
           </NavLink>
         ))}
-
       </nav>
 
-      {/* SIDEBAR FOOTER */}
-
       <div className="admin-sidebar-footer">
-
         <div className="admin-footer-line" />
 
         <div className="admin-footer-brand">
@@ -178,9 +161,7 @@ const AdminSidebar = () => {
         </div>
 
         <small>SKINORA ADMIN PANEL</small>
-
       </div>
-
     </aside>
   );
 };

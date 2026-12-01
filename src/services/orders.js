@@ -60,7 +60,6 @@ const getProductName = (product, cartItem) =>
 
 // =====================================================
 // IMAGE URL HANDLER
-// FIRESTORE imageUrl SUPPORT
 // =====================================================
 
 const extractImageUrl = (image) => {
@@ -106,7 +105,6 @@ const extractImageUrl = (image) => {
 
 // =====================================================
 // GET PRODUCT IMAGE
-// PRIORITY: FIRESTORE imageUrl
 // =====================================================
 
 const getProductImage = (product, cartItem) => {
@@ -236,9 +234,7 @@ export const placeOrder = async ({
       throw new Error('Payment method is required.');
     }
 
-    // -------------------------------------------------
     // AGGREGATE CART ITEMS
-    // -------------------------------------------------
 
     const aggregatedItems = new Map();
 
@@ -270,10 +266,7 @@ export const placeOrder = async ({
 
     const uid = currentUser.uid;
 
-    // -------------------------------------------------
     // INTERNAL FIREBASE ORDER DOCUMENT ID
-    // KEEP THIS FOR DUPLICATE PROTECTION
-    // -------------------------------------------------
 
     const orderId = `${uid}_${requestId}`;
 
@@ -283,16 +276,12 @@ export const placeOrder = async ({
       orderId
     );
 
-    // -------------------------------------------------
     // FIRESTORE TRANSACTION
-    // -------------------------------------------------
 
     const result = await runTransaction(
       db,
       async (transaction) => {
-        // ---------------------------------------------
         // DUPLICATE ORDER PROTECTION
-        // ---------------------------------------------
 
         const existingOrder = await transaction.get(orderRef);
 
@@ -317,9 +306,7 @@ export const placeOrder = async ({
           };
         }
 
-        // ---------------------------------------------
         // READ STORE SETTINGS
-        // ---------------------------------------------
 
         const settingsRef = doc(
           db,
@@ -327,9 +314,7 @@ export const placeOrder = async ({
           'storeSettings'
         );
 
-        const settingsSnap = await transaction.get(
-          settingsRef
-        );
+        const settingsSnap = await transaction.get(settingsRef);
 
         const settings = settingsSnap.exists()
           ? settingsSnap.data()
@@ -349,9 +334,7 @@ export const placeOrder = async ({
           0
         );
 
-        // ---------------------------------------------
         // READ ORDER COUNTER
-        // ---------------------------------------------
 
         const counterRef = doc(
           db,
@@ -359,9 +342,7 @@ export const placeOrder = async ({
           ORDER_COUNTER_DOC
         );
 
-        const counterSnap = await transaction.get(
-          counterRef
-        );
+        const counterSnap = await transaction.get(counterRef);
 
         const lastNumber = counterSnap.exists()
           ? Number(counterSnap.data().lastNumber || 0)
@@ -374,9 +355,7 @@ export const placeOrder = async ({
         const displayOrderId =
           `SKN-${currentYear}-${String(nextNumber).padStart(5, '0')}`;
 
-        // ---------------------------------------------
-        // READ ALL PRODUCTS BEFORE WRITING
-        // ---------------------------------------------
+        // READ ALL PRODUCTS
 
         const productEntries = Array.from(
           aggregatedItems.values()
@@ -396,9 +375,7 @@ export const placeOrder = async ({
 
         const orderItems = [];
 
-        // ---------------------------------------------
-        // VALIDATE PRODUCTS & BUILD ORDER ITEMS
-        // ---------------------------------------------
+        // VALIDATE PRODUCTS AND BUILD ORDER ITEMS
 
         productEntries.forEach((entry, index) => {
           const productSnap = productSnapshots[index];
@@ -460,7 +437,7 @@ export const placeOrder = async ({
 
           subtotal += itemTotal;
 
-          // IMAGE URL FROM FIRESTORE
+          // PRODUCT IMAGE
 
           const imageUrl = getProductImage(
             product,
@@ -472,7 +449,7 @@ export const placeOrder = async ({
             name: getProductName(product, entry.cartItem),
 
             image: imageUrl,
-            imageUrl: imageUrl,
+            imageUrl,
 
             price,
             quantity,
@@ -480,9 +457,7 @@ export const placeOrder = async ({
           });
         });
 
-        // ---------------------------------------------
         // SHIPPING CALCULATION
-        // ---------------------------------------------
 
         const shipping =
           freeShippingThreshold > 0 &&
@@ -492,16 +467,12 @@ export const placeOrder = async ({
 
         const totalAmount = subtotal + shipping;
 
-        // ---------------------------------------------
         // CREATE ORDER
-        // ---------------------------------------------
 
         const newOrder = {
-          // Internal Firebase ID
           id: orderId,
           orderId,
 
-          // Short customer-facing IDs
           orderNumber: displayOrderId,
           displayOrderId,
           trackingId: displayOrderId,
@@ -550,15 +521,11 @@ export const placeOrder = async ({
           updatedAt: serverTimestamp(),
         };
 
-        // ---------------------------------------------
         // SAVE ORDER
-        // ---------------------------------------------
 
         transaction.set(orderRef, newOrder);
 
-        // ---------------------------------------------
-        // UPDATE SEQUENTIAL ORDER COUNTER
-        // ---------------------------------------------
+        // UPDATE ORDER COUNTER
 
         transaction.set(counterRef, {
           lastNumber: nextNumber,
@@ -569,10 +536,8 @@ export const placeOrder = async ({
           success: true,
           duplicate: false,
 
-          // Internal ID (for Firebase operations)
           orderId,
 
-          // Customer-friendly ID
           orderNumber: displayOrderId,
           displayOrderId,
 
@@ -641,15 +606,18 @@ export const listenToCustomerOrders = (
 
 // =====================================================
 // UPDATE ORDER STATUS
+// SUPPORTS ADMIN AND SUB ADMIN DATABASE INSTANCES
 // =====================================================
 
 export const updateOrderStatus = async (
   orderId,
   newStatus,
-  note = ''
+  note = '',
+  orderDatabase = db
 ) => {
   const allowedStatuses = [
     'Pending',
+    'Confirmed',
     'Processing',
     'Shipped',
     'Delivered',
@@ -665,7 +633,7 @@ export const updateOrderStatus = async (
   }
 
   const orderRef = doc(
-    db,
+    orderDatabase,
     ORDERS_COLLECTION,
     orderId
   );
