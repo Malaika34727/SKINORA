@@ -265,9 +265,6 @@ export const placeOrder = async ({
     }
 
     const uid = currentUser.uid;
-
-    // INTERNAL FIREBASE ORDER DOCUMENT ID
-
     const orderId = `${uid}_${requestId}`;
 
     const orderRef = doc(
@@ -349,7 +346,6 @@ export const placeOrder = async ({
           : 0;
 
         const nextNumber = lastNumber + 1;
-
         const currentYear = new Date().getFullYear();
 
         const displayOrderId =
@@ -372,7 +368,6 @@ export const placeOrder = async ({
         );
 
         let subtotal = 0;
-
         const orderItems = [];
 
         // VALIDATE PRODUCTS AND BUILD ORDER ITEMS
@@ -434,7 +429,6 @@ export const placeOrder = async ({
           }
 
           const itemTotal = price * quantity;
-
           subtotal += itemTotal;
 
           // PRODUCT IMAGE
@@ -447,10 +441,8 @@ export const placeOrder = async ({
           orderItems.push({
             productId: entry.productId,
             name: getProductName(product, entry.cartItem),
-
             image: imageUrl,
             imageUrl,
-
             price,
             quantity,
             itemTotal,
@@ -535,12 +527,9 @@ export const placeOrder = async ({
         return {
           success: true,
           duplicate: false,
-
           orderId,
-
           orderNumber: displayOrderId,
           displayOrderId,
-
           order: newOrder,
         };
       }
@@ -555,6 +544,7 @@ export const placeOrder = async ({
 
 // =====================================================
 // CUSTOMER ORDERS LISTENER
+// HIDDEN ORDERS ARE NOT SHOWN TO THE CUSTOMER
 // =====================================================
 
 export const listenToCustomerOrders = (
@@ -579,10 +569,14 @@ export const listenToCustomerOrders = (
   return onSnapshot(
     ordersQuery,
     (snapshot) => {
-      const orders = snapshot.docs.map((orderDoc) => ({
-        id: orderDoc.id,
-        ...orderDoc.data(),
-      }));
+      const orders = snapshot.docs
+        .map((orderDoc) => ({
+          id: orderDoc.id,
+          ...orderDoc.data(),
+        }))
+        .filter(
+          (order) => order.hiddenFromCustomer !== true
+        );
 
       orders.sort((a, b) => {
         const dateA = a.createdAt?.toMillis?.() || 0;
@@ -602,6 +596,46 @@ export const listenToCustomerOrders = (
       if (onError) onError(error);
     }
   );
+};
+
+// =====================================================
+// HIDE CUSTOMER ORDER FROM ACCOUNT
+// SOFT HIDE ONLY - DOES NOT DELETE FIRESTORE DOCUMENT
+// =====================================================
+
+export const hideCustomerOrderFromAccount = async (
+  orderId,
+  customerUid
+) => {
+  const currentUser = auth.currentUser;
+
+  if (!currentUser) {
+    throw new Error('Please login to manage your orders.');
+  }
+
+  if (!customerUid || currentUser.uid !== customerUid) {
+    throw new Error('You are not allowed to hide this order.');
+  }
+
+  if (!orderId) {
+    throw new Error('Order ID is missing.');
+  }
+
+  const orderRef = doc(
+    db,
+    ORDERS_COLLECTION,
+    orderId
+  );
+
+  await updateDoc(orderRef, {
+    hiddenFromCustomer: true,
+    customerHiddenAt: serverTimestamp(),
+  });
+
+  return {
+    success: true,
+    orderId,
+  };
 };
 
 // =====================================================

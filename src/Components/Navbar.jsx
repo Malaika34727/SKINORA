@@ -2,10 +2,12 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Menu, ShoppingBag, X } from 'lucide-react';
+
 import { useAuth } from '../context/AuthContextValue';
 import { useStore } from '../context/StoreContextValue';
 import { logoImage } from '../data/products';
 import { signOutCustomer } from '../services/authService';
+
 import './Navbar.css';
 
 const navItems = [
@@ -17,13 +19,18 @@ const navItems = [
 
 const Navbar = () => {
   const { cartItems } = useStore();
-  const { user } = useAuth();
+
+  // Customer and admin sessions are separate.
+  const { user, customerUser, isAdmin } = useAuth();
 
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+
+  // Only show customer account for an authenticated customer.
+  const isCustomerLoggedIn = Boolean(customerUser) && !isAdmin;
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -36,9 +43,7 @@ const Navbar = () => {
 
       closeMenu();
 
-      // Redirect customer directly to login page
       navigate('/login', { replace: true });
-
     } catch (error) {
       setLogoutError(
         `Could not sign out: ${error.message}`
@@ -46,6 +51,7 @@ const Navbar = () => {
     }
   };
 
+  // SCROLL EFFECT
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 24);
@@ -55,11 +61,14 @@ const Navbar = () => {
       passive: true,
     });
 
+    handleScroll();
+
     return () => {
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
 
+  // NAVIGATION LINKS
   const renderLinks = () =>
     navItems.map((item) => (
       <NavLink
@@ -82,10 +91,12 @@ const Navbar = () => {
     >
       <div className="container navbar-shell">
 
+        {/* BRAND LOGO */}
         <Link
           to="/"
           className="brand"
           aria-label="SKINORA homepage"
+          onClick={closeMenu}
         >
           <img
             src={logoImage}
@@ -101,6 +112,7 @@ const Navbar = () => {
           </div>
         </Link>
 
+        {/* DESKTOP NAVIGATION */}
         <nav
           className="main-nav"
           aria-label="Main navigation"
@@ -108,15 +120,16 @@ const Navbar = () => {
           {renderLinks()}
         </nav>
 
+        {/* DESKTOP ACTIONS */}
         <div className="nav-actions">
 
-          {user ? (
+          {isCustomerLoggedIn ? (
             <>
               <Link
                 to="/account"
                 className="nav-button ghost-button"
               >
-                Account
+                My Account
               </Link>
 
               <button
@@ -127,15 +140,16 @@ const Navbar = () => {
                 Log out
               </button>
             </>
-          ) : (
+          ) : !user && !isAdmin ? (
             <Link
               to="/login"
               className="nav-button ghost-button"
             >
               Login
             </Link>
-          )}
+          ) : null}
 
+          {/* CART */}
           <Link
             to="/cart"
             className="cart-pill"
@@ -148,9 +162,11 @@ const Navbar = () => {
             />
 
             <span>Cart</span>
+
             <strong>{cartItems}</strong>
           </Link>
 
+          {/* MOBILE MENU BUTTON */}
           <button
             type="button"
             className="mobile-menu-toggle"
@@ -174,6 +190,7 @@ const Navbar = () => {
         </div>
       </div>
 
+      {/* MOBILE NAVIGATION */}
       <nav
         className={`mobile-nav ${
           menuOpen ? 'open' : ''
@@ -182,14 +199,14 @@ const Navbar = () => {
       >
         {renderLinks()}
 
-        {user ? (
+        {isCustomerLoggedIn ? (
           <>
             <Link
               to="/account"
               className="mobile-nav-link"
               onClick={closeMenu}
             >
-              My account
+              My Account
             </Link>
 
             <button
@@ -200,7 +217,7 @@ const Navbar = () => {
               Log out
             </button>
           </>
-        ) : (
+        ) : !user && !isAdmin ? (
           <Link
             to="/login"
             className="mobile-nav-link"
@@ -208,9 +225,10 @@ const Navbar = () => {
           >
             Login
           </Link>
-        )}
+        ) : null}
       </nav>
 
+      {/* LOGOUT ERROR */}
       {logoutError && (
         <p className="container" role="alert">
           {logoutError}
